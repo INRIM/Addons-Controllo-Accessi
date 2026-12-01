@@ -129,6 +129,7 @@ class CaAnagRegistroAccesso(models.Model):
             'id': self.id,
             "ca_punto_accesso_id": self.ca_punto_accesso_id.rest_get_record(),
             "ca_tag_persona_id": self.f_m2o(self.ca_tag_persona_id),
+            "tag_code": self.ca_tag_persona_id.ca_tag_id.tag_code or False,
             "ca_persona_id": self.f_m2o(self.ca_persona_id),
             "person_display_name": self.person_display_name,
             "person_freshman": self.person_freshman,
