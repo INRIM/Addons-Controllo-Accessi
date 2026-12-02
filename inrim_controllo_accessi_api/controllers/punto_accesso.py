@@ -35,3 +35,16 @@ class InrimApiPuntoAccesso(InrimApiController):
         except Exception as e:
             logger.error(e, exc_info=True)
             raise BadRequest(str(e))
+
+    @http.route('/api/punto_accesso/add_local_access', auth="none", type='http',
+                methods=['POST'], csrf=False, readonly=False)
+    def api_post_add_local_access(self):
+        # stessi permessi del wizard "Abilita Persona locale"
+        self.check_token('ca.abilita_persona_locale', 'create')
+        data = self.check_and_decode_body()
+        try:
+            return self.handle_response(
+                *self.model.execute_method('add_local_access', data))
+        except Exception as e:
+            logger.error(e, exc_info=True)
+            raise BadRequest(str(e))

@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 
 class CaAbilitaPersonaLocale(models.TransientModel):
     _name = 'ca.abilita_persona_locale'
+    _inherit = "ca.model.base.mixin"
     _description = 'Abilita Persona locale'
 
     punto_accesso_id = fields.Many2one(
@@ -92,7 +93,11 @@ class CaAbilitaPersonaLocale(models.TransientModel):
                     raise UserError(
                         _('Date start and date end must be beetween a valid period'))
 
-    def action_confirm(self):
+    def abilita(self):
+        """Abilita il tag sul lettore del punto accesso.
+
+        :return: il record ca.tag_lettore creato
+        """
         self.ensure_one()
         if not self.ca_tag_persona_id:
             raise UserError(_('Select a valid tag for the person'))
@@ -109,4 +114,75 @@ class CaAbilitaPersonaLocale(models.TransientModel):
         })
         self.env['ca.lettore_persona'].elabora_persone_tag_lettore(
             tag_lettore)
+        return tag_lettore
+
+    def action_confirm(self):
+        self.abilita()
         return {'type': 'ir.actions.act_window_close'}
+
+    def rest_boby_hint(self):
+        return {
+            "ca_punto_accesso_id.id": 1,
+            "ca_persona_id.id": 1,
+            "ca_tag_persona_id.id": "opzionale, default il primo tag "
+                                    "della persona non ancora abilitato",
+            "date_start": "2024-01-01 00:00:00",
+            "date_end": "2024-12-31 00:00:00",
+        }
+
+    def rest_eval_body(self, body):
+        return super().rest_eval_body(body, [
+            'ca_punto_accesso_id.id', 'ca_persona_id.id',
+            'date_start', 'date_end'
+        ])
+
+    def add_local_access(self, body: dict):
+        """Esegue da API le stesse operazioni del wizard. I vincoli che nella
+        form sono domini vanno verificati qui."""
+        try:
+            # check_token imposta active_test=False: i record archiviati non
+            # vanno considerati, come nella form. Il savepoint evita di
+            # lasciare abilitazioni parziali: l'errore diventa una risposta 400
+            with self.env.cr.savepoint():
+                tag_lettore = self.with_context(
+                    active_test=True)._add_local_access(body)
+            return {'success': True, 'data': tag_lettore, 'message': ''}
+        except Exception as e:
+            logger.error(f"add_local_access Error {e}", exc_info=True)
+            return {'success': False, 'data': {}, 'message': str(e)}
+
+    @api.model
+    def _parse_body_datetime(self, body, key):
+        try:
+            return fields.Datetime.to_datetime(body[key])
+        except (ValueError, TypeError):
+            raise UserError(_('Invalid date %s: %s') % (key, body[key]))
+
+    def _add_local_access(self, body: dict):
+        punto_accesso = self.env['ca.punto_accesso'].search([
+            ('id', '=', int(body['ca_punto_accesso_id.id'])),
+            ('typology', '=', 'local_access'),
+        ])
+        if not punto_accesso:
+            raise UserError(_('Local access point not found'))
+        persona = self.env['ca.persona'].search([
+            ('id', '=', int(body['ca_persona_id.id'])),
+        ])
+        if not persona:
+            raise UserError(_('Person not found'))
+        vals = {
+            'punto_accesso_id': punto_accesso.id,
+            'persona_id': persona.id,
+            'date_start': self._parse_body_datetime(body, 'date_start'),
+            'date_end': self._parse_body_datetime(body, 'date_end'),
+        }
+        if body.get('ca_tag_persona_id.id'):
+            tag_persona = self.env['ca.tag_persona'].search([
+                ('id', '=', int(body['ca_tag_persona_id.id'])),
+                ('ca_persona_id', '=', persona.id),
+                ('state', '=', 'to_give_back'),
+            ])
+            if not tag_persona:
+                raise UserError(_('Select a valid tag for the person'))
+            vals['ca_tag_persona_id'] = tag_persona.id
+        return self.create(vals).abilita()

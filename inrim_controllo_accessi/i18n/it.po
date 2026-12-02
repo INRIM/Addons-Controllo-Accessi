@@ -1605,3 +1605,21 @@ msgstr "Tag %s già abilitato su questo punto di accesso"
 #: code:addons/inrim_controllo_accessi/wizard/ca_abilita_persona_locale.py:0
 msgid "Select a valid tag for the person"
 msgstr "Selezionare un tag valido per la persona"
+
+#. module: inrim_controllo_accessi
+#. odoo-python
+#: code:addons/inrim_controllo_accessi/wizard/ca_abilita_persona_locale.py:0
+msgid "Local access point not found"
+msgstr "Punto di accesso locale non trovato"
+
+#. module: inrim_controllo_accessi
+#. odoo-python
+#: code:addons/inrim_controllo_accessi/wizard/ca_abilita_persona_locale.py:0
+msgid "Person not found"
+msgstr "Persona non trovata"
+
+#. module: inrim_controllo_accessi
+#. odoo-python
+#: code:addons/inrim_controllo_accessi/wizard/ca_abilita_persona_locale.py:0
+msgid "Invalid date %s: %s"
+msgstr "Data non valida %s: %s"
