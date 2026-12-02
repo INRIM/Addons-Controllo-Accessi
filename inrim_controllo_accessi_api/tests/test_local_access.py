@@ -103,7 +103,8 @@ class TestLocalAccessApi(TestCommon):
 
     def test_period_beyond_badge(self):
         self.assertRefused(self._post(date_end=fields.Datetime.to_string(
-            self.now + timedelta(days=40))), 'valid period')
+            self.now + timedelta(days=40))),
+            'latest end ' + fields.Datetime.to_string(self.tag_persona.date_end))
         self.assertFalse(self._links())
 
     def test_end_before_start(self):

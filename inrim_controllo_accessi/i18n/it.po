@@ -355,10 +355,12 @@ msgstr "La fine della data deve essere successiva alla data di inizio"
 #. module: inrim_controllo_accessi
 #. odoo-python
 #: code:addons/inrim_controllo_accessi/wizard/ca_abilita_persona_locale.py:0
-msgid "Date start and date end must be beetween a valid period"
+msgid ""
+"The period must be within the validity of tag %(tag)s: from %(start)s to "
+"%(end)s (UTC), latest end %(end)s"
 msgstr ""
-"La data di inizio e la data di fine devono essere comprese tra un periodo "
-"valido"
+"Il periodo deve rientrare nella validità del badge %(tag)s: dal %(start)s al "
+"%(end)s (UTC), fine massima %(end)s"
 
 #. module: inrim_controllo_accessi
 #: model:ir.model.fields,field_description:inrim_controllo_accessi.field_ca_righe_accesso__datetime

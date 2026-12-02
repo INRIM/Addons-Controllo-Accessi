@@ -90,8 +90,15 @@ class CaAbilitaPersonaLocale(models.TransientModel):
                         record.date_start > record.allowed_date_end or
                         record.date_end > record.allowed_date_end
                 ):
-                    raise UserError(
-                        _('Date start and date end must be beetween a valid period'))
+                    raise UserError(_(
+                        'The period must be within the validity of tag %(tag)s: '
+                        'from %(start)s to %(end)s (UTC), latest end %(end)s',
+                        tag=record.ca_tag_persona_id.ca_tag_id.name,
+                        start=fields.Datetime.to_string(
+                            record.allowed_date_start),
+                        end=fields.Datetime.to_string(
+                            record.allowed_date_end),
+                    ))
 
     def abilita(self):
         """Abilita il tag sul lettore del punto accesso.
