@@ -180,3 +180,59 @@ class TestLocalAccessApi(TestCommon):
         self.assertEqual(
             wizard.action_confirm()['type'], 'ir.actions.act_window_close')
         self.assertEqual(len(self._links()), 1)
+
+    def _expire(self, link):
+        """Simula un'abilitazione il cui periodo e' finito ieri."""
+        today = fields.Date.today()
+        link.write({'date_start': today - timedelta(days=5),
+                    'date_end': today - timedelta(days=1)})
+
+    def test_expired_enablement_removed_from_reader(self):
+        self.assertEqual(self._post().status_code, 200)
+        link = self._links()
+        self._expire(link)
+        self.lab.remote_update = False
+        self.env['ca.tag_lettore']._cron_check_validity_tag_reader()
+        self.assertFalse(link.active)
+        self.assertEqual(link.state, 'expired')
+        self.assertTrue(self.lab.remote_update)
+        self.assertNotIn(
+            link.ca_tag_code,
+            [t['idd'] for t in self.lab.get_tags_boby()['tags']])
+        lettore_persona = self.env['ca.lettore_persona'].with_context(
+            active_test=False).search([('ca_tag_lettore_id', '=', link.id)])
+        self.assertEqual(lettore_persona.state, 'expired')
+        self.assertFalse(lettore_persona.active)
+        # il badge puo' essere riabilitato su un nuovo periodo
+        self.assertEqual(self._post().status_code, 200)
+
+    def test_valid_enablement_kept(self):
+        self.assertEqual(self._post().status_code, 200)
+        link = self._links()
+        today = fields.Date.today()
+        # oggi e' l'ultimo giorno: ancora valido
+        link.write({'date_start': today - timedelta(days=5),
+                    'date_end': today})
+        self.lab.remote_update = False
+        self.env['ca.tag_lettore']._cron_check_validity_tag_reader()
+        self.assertTrue(link.active)
+        self.assertFalse(self.lab.remote_update)
+        self.assertIn(
+            link.ca_tag_code,
+            [t['idd'] for t in self.lab.get_tags_boby()['tags']])
+
+    def test_stamping_not_touched(self):
+        tag_persona = self.env['ca.tag_persona'].create({
+            'ca_persona_id': self.persona.id,
+            'ca_tag_id': self.env['ca.tag'].create({
+                'name': 'TIMBRA-TEST', 'tag_code': 'E00000000TIMBRA1'}).id,
+            'date_start': self.now - timedelta(days=1),
+            'date_end': self.now + relativedelta(days=30),
+        })
+        self.punto_accesso_1p001.stamping_attach_tag_persona(tag_persona)
+        link = self.env['ca.tag_lettore'].search([
+            ('ca_punto_accesso_id', '=', self.punto_accesso_1p001.id),
+            ('ca_tag_id', '=', tag_persona.ca_tag_id.id)])
+        self._expire(link)
+        self.env['ca.tag_lettore']._cron_check_validity_tag_reader()
+        self.assertTrue(link.active)

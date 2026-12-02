@@ -138,7 +138,6 @@ class CaPuntoAccesso(models.Model):
         groups="controllo_accessi.ca_config_tech"
     )
 
-    ##TODO add cron to check and detach local_access  tags if expired
     def rest_get_record(self):
         vals = {
             "id": self.id,

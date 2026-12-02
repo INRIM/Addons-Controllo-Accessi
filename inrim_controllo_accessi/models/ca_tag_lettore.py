@@ -130,8 +130,26 @@ class CaTagLettore(models.Model):
             if tag_reader:
                 tag_reader.check_update_state()
 
+    def detach_expired_local_access(self):
+        """Toglie dal lettore le abilitazioni di laboratorio scadute: il
+        badge esce dal payload del lettore e la riga lettore-persona scade.
+        Vale anche per quelle gia' marcate expired ma ancora attive."""
+        today = fields.Date.today()
+        expired = self.search([
+            ('access_point_typology', '=', 'local_access'),
+            ('date_end', '<', today),
+        ])
+        for tag_lettore in expired:
+            lettore_persona = self.env['ca.lettore_persona'].search([
+                ('ca_tag_lettore_id', '=', tag_lettore.id),
+            ])
+            lettore_persona.write({'state': 'expired', 'active': False})
+            tag_lettore.detach()
+        return expired
+
     def _cron_check_validity_tag_reader(self):
         self.check_update_by_date_valididty()
+        self.detach_expired_local_access()
 
     @api.depends('ca_lettore_id', 'ca_tag_id')
     def _compute_name(self):
