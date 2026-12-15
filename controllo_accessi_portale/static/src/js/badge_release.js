@@ -67,7 +67,7 @@ class BadgeRelease extends Component {
             entiVatMap: {},
             titoliMap: {},
             personasMap: {},
-            tagDomains: {},
+            tagIdsByType: {},
         };
 
         this.state = useState({
@@ -110,7 +110,7 @@ class BadgeRelease extends Component {
             this.ca_ente_azienda = safeInit.enti_aziende || [];
             this.tags = safeInit.tags || [];
             this.defaultInternalEnte = safeInit.default_internal_ente || null;
-            this.store.tagDomains = safeInit.tag_domains || {};
+            this.store.tagIdsByType = safeInit.tag_ids_by_type || {};
 
             this.store.personasMap = Object.fromEntries(safePersonas.map(p => [p.id, p]));
             this.store.titoliMap = Object.fromEntries(this.titolo_persona.map(t => [t.id, t]));
@@ -127,7 +127,7 @@ class BadgeRelease extends Component {
             if (this.values.ca_tag_id) this.state.formValues.ca_tag_id = parseInt(this.values.ca_tag_id);
 
             this.evalParentPresent();
-            this.filterAvailableTagsSimple();
+            this.filterAvailableTags();
         });
 
         onMounted(() => {
@@ -167,7 +167,7 @@ class BadgeRelease extends Component {
 
         if (!id) {
             this.state.isPersonaInternal = false;
-            this.filterAvailableTagsSimple();
+            this.filterAvailableTags();
             return;
         }
         const persona = this.store.personasMap[id];
@@ -197,6 +197,7 @@ class BadgeRelease extends Component {
 
     onTitleSelect(value) {
         this.state.formValues.ca_title = value || null;
+        this.filterAvailableTags();
     }
 
     // --- Business logic ---
@@ -241,7 +242,7 @@ class BadgeRelease extends Component {
 
         // SelectMenu reacts to state changes — no jQuery needed
 
-        this.filterAvailableTagsSimple();
+        this.filterAvailableTags();
     }
 
     onVatChange(ev) {
@@ -267,47 +268,23 @@ class BadgeRelease extends Component {
         }
     }
 
-    filterAvailableTagsSimple() {
-        const persona = this.store.personasMap[this.state.selectedPersonaId];
-        const domains = this.store.tagDomains;
-
-        if (!persona || !persona.current_tag || persona.current_tag.length === 0) {
-            this.state.availableTags = this.tags.filter(t => !t.in_use && !t.revoked);
-            return;
-        }
-
-        const neededIds = persona.current_tag_temp === false
-            ? (domains.temp || [])
-            : (domains.visitor || []);
-
-        this.state.availableTags = this.tags.filter(tag =>
-            !tag.in_use &&
-            !tag.revoked &&
-            tag.ca_proprieta_tag_ids.some(id => neededIds.includes(id))
-        );
-    }
-
+    /**
+     * Stessa logica del wizard di backend (ca.registra_persona):
+     * titolo non strutturato (o assente) -> badge per esterni,
+     * persona interna -> badge per interni (jolly, definitivi, generici interni),
+     * altrimenti -> badge per esterni.
+     */
     filterAvailableTags() {
-        const titleId = this.state.formValues.ca_title;
-        const title = this.store.titoliMap[titleId];
+        const title = this.store.titoliMap[this.state.formValues.ca_title];
         const persona = this.store.personasMap[this.state.selectedPersonaId];
-        const domains = this.store.tagDomains;
-        let neededIds = [];
+        let personType = "external";
+        if (title?.structured && persona?.is_internal) personType = "internal";
 
-        if (persona?.current_tag?.length) neededIds = domains.visitor;
-        else if (title?.structured === false) neededIds = domains.temp;
-        else if (persona?.is_internal) neededIds = domains.internal;
-        else {
-            this.state.availableTags = this.tags.filter(t => !t.in_use && !t.revoked);
-            return;
-        }
+        const allowedIds = new Set(this.store.tagIdsByType[personType] || []);
+        this.state.availableTags = this.tags.filter(t => allowedIds.has(t.id));
 
-        if (neededIds && neededIds.length > 0) {
-            this.state.availableTags = this.tags.filter(t =>
-                !t.in_use && !t.revoked && t.ca_proprieta_tag_ids.some(id => neededIds.includes(id))
-            );
-        } else {
-            this.state.availableTags = [];
+        if (this.state.formValues.ca_tag_id && !allowedIds.has(this.state.formValues.ca_tag_id)) {
+            this.state.formValues.ca_tag_id = null;
         }
     }
 

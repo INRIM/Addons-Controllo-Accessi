@@ -134,3 +134,44 @@ class TestPortalBadgeRelease(TransactionCase):
             self.env.user.tz = original_tz
 
         self.assertEqual(parsed, datetime.datetime(2026, 1, 15, 9, 0, 0))
+
+    def test_internal_structured_title_gets_jolly_not_external_badges(self):
+        """Persona interna con titolo strutturato (es. TD): il portale
+        propone gli stessi badge del wizard, cioe' i jolly e non i badge
+        generici per esterni (External Contractor, Visiting)."""
+        prop_jolly = self.env.ref('inrim_anagrafiche.proprieta_tag_jolly')
+        prop_contractor = self.env.ref(
+            'inrim_controllo_accessi.proprieta_tag_external_contractor')
+        prop_visiting = self.env.ref(
+            'inrim_controllo_accessi.proprieta_tag_visiting')
+        jolly_tag = self._make_tag('Portal Jolly', [prop_jolly.id])
+        contractor_tag = self._make_tag(
+            'Portal Contractor', [prop_contractor.id, self.prop_temp.id])
+        visiting_tag = self._make_tag(
+            'Portal Visiting', [prop_visiting.id, self.prop_temp.id])
+        persona = self._make_person('Portal TD')
+        title = self.env['ca.titolo_persona'].create({
+            'name': 'TD Test', 'code': 'TD_TEST', 'structured': True,
+        })
+
+        registra = self.env['ca.registra_persona']
+        person_type = registra.get_tag_person_type(persona, title)
+        self.assertEqual(person_type, 'internal')
+        tags = self.env['ca.tag'].search(
+            registra.get_available_tag_domain(person_type))
+        self.assertIn(jolly_tag, tags)
+        self.assertNotIn(contractor_tag, tags)
+        self.assertNotIn(visiting_tag, tags)
+
+        wizard = registra.new({
+            'persona_id': persona.id, 'ca_title_id': title.id,
+        })
+        wizard.compute_available_tags()
+        self.assertEqual(
+            set(wizard.available_tags_ids._origin.ids), set(tags.ids))
+
+        external_tags = self.env['ca.tag'].search(
+            registra.get_available_tag_domain('external'))
+        self.assertIn(contractor_tag, external_tags)
+        self.assertIn(visiting_tag, external_tags)
+        self.assertNotIn(jolly_tag, external_tags)

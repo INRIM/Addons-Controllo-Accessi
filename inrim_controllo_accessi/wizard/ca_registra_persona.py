@@ -147,38 +147,48 @@ class CaRegistraPersona(models.TransientModel):
         for record in self:
             record.compute_available_tags()
 
-    def compute_available_tags(self):
-        self.ensure_one()
+    @api.model
+    def get_tag_person_type(self, persona, title):
+        """Which badges a person may receive: 'external' when the title is
+        not structured (or missing), 'internal' for internal people,
+        'external' otherwise. Shared by the backend wizard and the portal."""
+        if not title.structured:
+            return 'external'
+        if persona.is_internal:
+            return 'internal'
+        return 'external'
+
+    @api.model
+    def get_available_tag_domain(self, person_type):
+        """Domain of the free badges assignable to `person_type`."""
         tipo_badge_model = self.env['ca.tipo_badge_generico']
-        logger.info(f"seacrh tag external {self.ca_title_id.structured}")
-        if not self.ca_title_id.structured:
-            logger.info("seacrh tag external")
-            generic_proprieta_ids = tipo_badge_model.get_proprieta_tag_ids(
-                'external')
-            self.available_tags_ids = self.env['ca.tag'].search([
-                ('in_use', '=', False),
-                ('revoked', '=', False),
-                '|',
-                '&',
-                ('temp', '=', True),
-                ('ca_proprieta_tag_ids', 'in', [
-                    self.env.ref('inrim_anagrafiche.proprieta_tag_visitatore').id,
-                    self.env.ref('inrim_anagrafiche.proprieta_tag_servizio').id
-                ]),
-                ('ca_proprieta_tag_ids', 'in', generic_proprieta_ids)
-            ])
-            logger.info(self.available_tags_ids)
-        elif self.persona_id.is_internal:
-            generic_proprieta_ids = tipo_badge_model.get_proprieta_tag_ids(
-                'internal')
-            self.available_tags_ids = self.env['ca.tag'].search([
-                ('in_use', '=', False),
-                ('revoked', '=', False),
+        generic_proprieta_ids = tipo_badge_model.get_proprieta_tag_ids(
+            person_type)
+        domain = [('in_use', '=', False), ('revoked', '=', False)]
+        if person_type == 'internal':
+            return domain + [
                 ('ca_proprieta_tag_ids', 'in', [
                     self.env.ref('inrim_anagrafiche.proprieta_tag_jolly').id,
                     self.env.ref('inrim_anagrafiche.proprieta_tag_definitivo').id,
                 ] + generic_proprieta_ids)
-            ])
+            ]
+        return domain + [
+            '|',
+            '&',
+            ('temp', '=', True),
+            ('ca_proprieta_tag_ids', 'in', [
+                self.env.ref('inrim_anagrafiche.proprieta_tag_visitatore').id,
+                self.env.ref('inrim_anagrafiche.proprieta_tag_servizio').id
+            ]),
+            ('ca_proprieta_tag_ids', 'in', generic_proprieta_ids)
+        ]
+
+    def compute_available_tags(self):
+        self.ensure_one()
+        person_type = self.get_tag_person_type(
+            self.persona_id, self.ca_title_id)
+        self.available_tags_ids = self.env['ca.tag'].search(
+            self.get_available_tag_domain(person_type))
 
 
     @api.onchange('fiscalcode')

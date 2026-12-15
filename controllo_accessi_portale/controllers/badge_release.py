@@ -163,10 +163,12 @@ class PortalBadgeRelease(http.Controller):
             fields=['id', 'name', 'display_name', 'tag_code', 'temp', 'ca_proprieta_tag_ids']
         )
 
-        tag_domains = {
-            'visitor': [Env.ref('inrim_anagrafiche.proprieta_tag_visitatore').id, Env.ref('inrim_anagrafiche.proprieta_tag_servizio').id],
-            'internal': [Env.ref('inrim_anagrafiche.proprieta_tag_jolly').id, Env.ref('inrim_anagrafiche.proprieta_tag_definitivo').id],
-            'temp': [Env.ref('inrim_anagrafiche.proprieta_tag_jolly').id]
+        # stessi badge del wizard di backend, per tipo di persona
+        registra = Env['ca.registra_persona']
+        tag_ids_by_type = {
+            person_type: Env['ca.tag'].search(
+                registra.get_available_tag_domain(person_type)).ids
+            for person_type in ('internal', 'external')
         }
         
         work_infos = Env['ca.work_info'].search_read(
@@ -193,7 +195,7 @@ class PortalBadgeRelease(http.Controller):
                 ['id', 'name', 'display_name', 'vat', 'tipo_ente_azienda_id'])[0]
             if default_internal_ente else False,
             'tags': tags,
-            'tag_domains': tag_domains,
+            'tag_ids_by_type': tag_ids_by_type,
             'work_infos': work_infos,
             'titoli': Env['ca.titolo_persona'].search_read([], ['id', 'name', 'display_name', 'structured']),
             'work_info_types': Env['ca.work_info_type'].search_read([], ['id', 'name', 'display_name']),
